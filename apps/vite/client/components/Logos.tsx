@@ -9,23 +9,23 @@ export function Logos() {
           places I've done this full time
         </h2>
         <ul className="mt-ds-lg grid grid-cols-2 overflow-hidden rounded-lg border-[3px] border-border gap-[3px] bg-foreground sm:grid-cols-3 lg:grid-cols-6" data-oid="9875610786">
-          <li className="flex h-28 items-center justify-center bg-primary/15 px-ds-md" data-oid="4ec727f824">
-            <span className="type-heading text-3xl font-bold" data-oid="0cff7f8622">Segment</span>
+          <li className="flex h-24 min-w-0 items-center justify-center bg-primary px-ds-sm sm:h-28 sm:px-ds-md" data-oid="4ec727f824">
+            <span className="type-heading max-w-full break-words text-center text-xl font-bold leading-tight text-primary-foreground sm:text-2xl lg:text-xl xl:text-2xl 2xl:text-3xl" data-oid="0cff7f8622">Segment</span>
           </li>
-          <li className="flex h-28 items-center justify-center bg-accent/50 px-ds-md" data-oid="ea986cfe02">
-            <span className="type-heading text-3xl font-bold" data-oid="f29c983624">Retool</span>
+          <li className="flex h-24 min-w-0 items-center justify-center bg-accent px-ds-sm sm:h-28 sm:px-ds-md" data-oid="ea986cfe02">
+            <span className="type-heading max-w-full break-words text-center text-xl font-bold leading-tight text-foreground sm:text-2xl lg:text-xl xl:text-2xl 2xl:text-3xl" data-oid="f29c983624">Retool</span>
           </li>
-          <li className="flex h-28 items-center justify-center bg-secondary/15 px-ds-md" data-oid="fb9e5970f6">
-            <span className="type-heading text-3xl font-bold" data-oid="eeec3c64f6">Apollo.io</span>
+          <li className="flex h-24 min-w-0 items-center justify-center bg-secondary px-ds-sm sm:h-28 sm:px-ds-md" data-oid="fb9e5970f6">
+            <span className="type-heading max-w-full break-words text-center text-xl font-bold leading-tight text-secondary-foreground sm:text-2xl lg:text-xl xl:text-2xl 2xl:text-3xl" data-oid="eeec3c64f6">Apollo.io</span>
           </li>
-          <li className="flex h-28 items-center justify-center bg-success/15 px-ds-md" data-oid="d32f9a4349">
-            <span className="type-heading text-3xl font-bold" data-oid="266d620204">Thumbtack</span>
+          <li className="flex h-24 min-w-0 items-center justify-center bg-success px-ds-sm sm:h-28 sm:px-ds-md" data-oid="d32f9a4349">
+            <span className="type-heading max-w-full break-words text-center text-xl font-bold leading-tight text-success-foreground sm:text-2xl lg:text-xl xl:text-2xl 2xl:text-3xl" data-oid="266d620204">Thumbtack</span>
           </li>
-          <li className="flex h-28 items-center justify-center bg-[hsl(259.7_66.7%_77.6%)]/40 px-ds-md" data-oid="b1d7a451c9">
-            <span className="type-heading text-3xl font-bold" data-oid="25d1aeee85">Arcade</span>
+          <li className="flex h-24 min-w-0 items-center justify-center bg-[hsl(260.2_53.4%_40.4%)] px-ds-sm sm:h-28 sm:px-ds-md" data-oid="b1d7a451c9">
+            <span className="type-heading max-w-full break-words text-center text-xl font-bold leading-tight text-background sm:text-2xl lg:text-xl xl:text-2xl 2xl:text-3xl" data-oid="25d1aeee85">Arcade</span>
           </li>
-          <li className="flex h-28 items-center justify-center bg-muted px-ds-md" data-oid="4b62ffcda2">
-            <span className="type-heading text-3xl font-bold" data-oid="b5026797ce">TLDR</span>
+          <li className="flex h-24 min-w-0 items-center justify-center bg-muted px-ds-sm sm:h-28 sm:px-ds-md" data-oid="4b62ffcda2">
+            <span className="type-heading max-w-full break-words text-center text-xl font-bold leading-tight text-foreground sm:text-2xl lg:text-xl xl:text-2xl 2xl:text-3xl" data-oid="b5026797ce">TLDR</span>
           </li>
         </ul>
       </div>
