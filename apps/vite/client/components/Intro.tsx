@@ -39,9 +39,9 @@ export function Intro() {
           </svg>
           <div className="absolute inset-[11.5%] overflow-hidden rounded-full border-[4px] border-border bg-primary/30" data-oid="55b9a84817">
             <img
-              src={assetPath("mercury-stock/adobe-stock-471842068-e236cd7f6e98.jpg")}
+              src={assetPath("mercury-attachments/alan-harris-headshot.jpg")}
               alt="Portrait of Alan Harris smiling"
-              className="h-full w-full object-cover object-[35%_center]"
+              className="h-full w-full object-cover object-[center_35%]"
               onError={(event) => {
                 event.currentTarget.hidden = true
               }} data-oid="a5dd847c3b"
