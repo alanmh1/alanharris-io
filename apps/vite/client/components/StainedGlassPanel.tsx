@@ -214,34 +214,46 @@ function drawDust(ctx: CanvasRenderingContext2D) {
   ctx.restore()
 }
 
-// "clean me" traced into the dust with a fingertip, lower-left below the chart line
+// "clean me" traced into the dust with a fingertip, lower-left below the chart line.
+// Single-stroke cursive (baseline y=0, x-height ~-26, ascender ~-56).
+const SCRIPT_CLEAN =
+  "M18,-22 C12,-30 0,-26 0,-12 C0,0 12,2 20,-6 " +
+  "C26,-14 32,-40 30,-54 C28,-62 20,-56 22,-40 C23,-22 26,-2 34,-2 C40,-2 44,-8 46,-12 " +
+  "C52,-10 60,-16 58,-22 C56,-30 44,-28 44,-14 C44,-2 54,2 62,-6 " +
+  "C66,-12 70,-26 64,-26 C56,-27 52,-14 56,-6 C60,0 68,-8 70,-24 C70,-14 70,-2 76,-2 C80,-2 82,-6 84,-10 " +
+  "C86,-16 86,-24 86,-26 C86,-18 86,-8 86,0 C88,-14 94,-26 102,-24 C108,-22 106,-8 108,-2 C110,2 116,-2 118,-6"
+const SCRIPT_ME =
+  "M140,-20 C142,-24 146,-26 146,-22 C146,-14 146,-6 146,0 C148,-14 152,-26 160,-24 C166,-22 164,-8 164,0 " +
+  "C166,-14 170,-26 178,-24 C184,-22 182,-8 184,-2 C186,2 192,-2 194,-6 " +
+  "C200,-10 208,-16 206,-22 C204,-30 192,-28 192,-14 C192,-2 204,2 214,-8"
+
 function drawMessage(ctx: CanvasRenderingContext2D) {
-  const rand = seeded(7)
   ctx.save()
   ctx.clip(new Path2D(ARCH))
   ctx.globalCompositeOperation = "destination-out"
-  ctx.font = "italic 400 56px Fraunces, serif"
-  ctx.textBaseline = "alphabetic"
   ctx.lineJoin = "round"
   ctx.lineCap = "round"
-  ctx.shadowColor = "rgba(0, 0, 0, 0.7)"
-  ctx.shadowBlur = 5
-  ctx.fillStyle = "rgba(0, 0, 0, 0.92)"
-  ctx.strokeStyle = "rgba(0, 0, 0, 0.85)"
-  let x = 46
-  const base = 684
-  for (const ch of "clean me") {
-    const w = ctx.measureText(ch).width
-    if (ch !== " ") {
-      ctx.save()
-      ctx.translate(x + w / 2, base + (rand() - 0.5) * 7 - (x - 46) * 0.03)
-      ctx.rotate((rand() - 0.5) * 0.18 - 0.05)
-      ctx.lineWidth = 2.5 + rand() * 1.5
-      ctx.fillText(ch, -w / 2, 0)
-      ctx.strokeText(ch, -w / 2, 0)
-      ctx.restore()
-    }
-    x += w + 1 + rand() * 3
+  ctx.shadowColor = "rgba(0, 0, 0, 0.6)"
+  ctx.shadowBlur = 4
+  ctx.translate(48, 690)
+  ctx.rotate(-0.07)
+  ctx.scale(1.15, 1.15)
+  const words = [new Path2D(SCRIPT_CLEAN), new Path2D(SCRIPT_ME)]
+  // main fingertip pass
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.9)"
+  ctx.lineWidth = 7
+  words.forEach((p) => ctx.stroke(p))
+  // a second, slightly offset lighter pass so the edge feels uneven
+  ctx.translate(0.9, 0.7)
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.45)"
+  ctx.lineWidth = 5
+  words.forEach((p) => ctx.stroke(p))
+  // pressure blobs where the finger landed and lifted
+  ctx.fillStyle = "rgba(0, 0, 0, 0.85)"
+  for (const [x, y, r] of [[18, -22, 4.6], [118, -6, 4.2], [140, -20, 4.8], [214, -8, 4.4]]) {
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.fill()
   }
   ctx.restore()
 }
@@ -551,7 +563,7 @@ export function StainedGlassPanel() {
       onPointerLeave={onLeave}
       data-wipe={!reduced}
       data-done={done}
-      className="relative aspect-[600/720] w-full data-[wipe=true]:cursor-none data-[wipe=true]:touch-none data-[done=true]:touch-auto" data-oid="0593f64dd0" data-oid-text-editable="false" data-oid-text-source="element:div|element:svg|expression:0d2297d0d7a5|expression:2da6a5e41897|expression:c69dbc9c7ff0"
+      className="relative aspect-[600/720] w-full data-[wipe=true]:cursor-none data-[wipe=true]:touch-none data-[done=true]:touch-auto" data-oid="0593f64dd0" data-oid-text-editable="false" data-oid-text-source="element:div|element:svg|expression:0d2297d0d7a5|expression:2da6a5e41897|expression:dd15e775cb5b"
     >
       <div className="pointer-events-none absolute -inset-10 rounded-full bg-gradient-to-tr from-primary/25 via-accent/30 to-secondary/25 blur-3xl" data-oid="74ba9256de" />
       <svg
@@ -622,10 +634,23 @@ export function StainedGlassPanel() {
       ))}
       {!reduced && (
         <div ref={ragRef} aria-hidden="true" data-show="false" className="pointer-events-none absolute left-0 top-0 z-30 hidden h-14 w-14 data-[show=true]:block" data-oid="4f30655893">
-          <svg viewBox="0 0 48 48" className="h-full w-full drop-shadow-[2px_3px_0_var(--foreground)]" data-oid="f73dec910e">
-            <path d="M8 14 C14 8, 22 12, 28 8 C34 5, 40 9, 42 14 L40 34 C34 40, 26 36, 20 40 C14 43, 8 39, 6 34 Z" fill="var(--accent)" stroke="var(--foreground)" strokeWidth="3" strokeLinejoin="round" />
-            <path d="M12 20 C18 17, 26 22, 36 18 M11 28 C18 25, 26 30, 35 26" fill="none" stroke="var(--foreground)" strokeWidth="2" strokeLinecap="round" opacity="0.55" />
-            <path d="M28 9 L38 33" fill="none" stroke="var(--secondary)" strokeWidth="3" strokeLinecap="round" />
+          <svg viewBox="0 0 64 64" className="h-full w-full drop-shadow-[2px_3px_0_var(--foreground)]" data-oid="f73dec910e">
+            <defs>
+              <clipPath id="sg-rag-clip">
+                <path d="M10 18 C16 10 24 14 30 9 C36 5 44 10 50 8 C56 12 54 20 58 26 C60 34 54 38 56 46 C50 52 42 48 36 54 C30 58 22 52 16 55 C10 50 12 42 7 36 C4 28 10 24 10 18 Z" />
+              </clipPath>
+            </defs>
+            <path d="M16 52 C13 57 15 61 20 62 C24 62 26 58 26 54 Z" fill="var(--muted)" stroke="var(--foreground)" strokeWidth="2.5" strokeLinejoin="round" />
+            <path d="M17 61 L15 64 M20 62 L20 64 M23 61 L25 64" fill="none" stroke="var(--foreground)" strokeWidth="1.6" strokeLinecap="round" />
+            <path d="M10 18 C16 10 24 14 30 9 C36 5 44 10 50 8 C56 12 54 20 58 26 C60 34 54 38 56 46 C50 52 42 48 36 54 C30 58 22 52 16 55 C10 50 12 42 7 36 C4 28 10 24 10 18 Z" fill="var(--muted)" />
+            <g clipPath="url(#sg-rag-clip)">
+              <path d="M0 26 C14 20 28 30 40 22 C48 17 56 22 64 18 L64 24 C56 28 48 23 40 28 C28 36 14 26 0 32 Z" fill="var(--secondary)" />
+              <path d="M0 40 C12 34 26 44 38 36 C46 31 56 36 64 32 L64 36 C56 40 46 35 38 40 C26 48 12 38 0 44 Z" fill="var(--secondary)" />
+              <path d="M30 9 C26 22 34 34 28 56" fill="none" stroke="var(--foreground)" strokeOpacity="0.25" strokeWidth="6" />
+            </g>
+            <path d="M10 18 C16 10 24 14 30 9 C36 5 44 10 50 8 C56 12 54 20 58 26 C60 34 54 38 56 46 C50 52 42 48 36 54 C30 58 22 52 16 55 C10 50 12 42 7 36 C4 28 10 24 10 18 Z" fill="none" stroke="var(--foreground)" strokeWidth="3" strokeLinejoin="round" />
+            <path d="M18 20 C22 28 20 36 24 44 M36 14 C34 22 40 30 38 40 M46 16 C48 24 44 30 48 38" fill="none" stroke="var(--foreground)" strokeWidth="1.8" strokeLinecap="round" opacity="0.6" />
+            <path d="M28 9 L27 5 M33 7 L33 3 M44 9 L45 5" fill="none" stroke="var(--foreground)" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
         </div>
       )}
