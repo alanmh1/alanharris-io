@@ -14,27 +14,40 @@ export function Receipts() {
         </div>
 
         <div className="grid gap-[4px] overflow-hidden rounded-xl border-[4px] border-border bg-foreground shadow-[10px_10px_0_0_var(--foreground)] md:grid-cols-12 md:grid-rows-[repeat(3,minmax(170px,auto))]" data-oid="9577392a31">
-          <div className="relative flex flex-col justify-end bg-accent p-ds-xl text-accent-foreground md:col-span-7 md:row-span-2" data-oid="d63b50c54a">
+          <div className="@container relative flex min-w-0 flex-col justify-end bg-accent p-ds-lg sm:p-ds-xl text-accent-foreground md:col-span-7 md:row-span-2" data-oid="d63b50c54a">
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-background/40 via-transparent to-transparent" data-oid="22dcc1a98f" />
-            <p className="type-display relative text-7xl xl:text-[8rem]" data-oid="afe92b6590">$240K</p>
+            <p className="type-display relative whitespace-nowrap text-5xl @3xs:text-6xl @2xs:text-7xl @sm:text-8xl @md:text-[8rem]" data-oid="afe92b6590">$240K</p>
             <p className="type-body relative mt-ds-sm max-w-sm text-xl" data-oid="469087ebec">pipeline from an AI outbound engine I built from scratch</p>
           </div>
-          <div className="relative flex flex-col justify-end bg-[hsl(260.2_53.4%_40.4%)] p-ds-lg text-primary-foreground md:col-span-5" data-oid="3cbf1946c9">
+          <div className="relative flex min-w-0 flex-col justify-end bg-[hsl(260.2_53.4%_40.4%)] p-ds-lg text-primary-foreground md:col-span-5" data-oid="3cbf1946c9">
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-background/20 via-transparent to-transparent" data-oid="5f56ba4612" />
             <p className="type-display relative text-6xl" data-oid="72d0ba86dc">3x</p>
             <p className="type-body relative mt-ds-xs text-lg" data-oid="ddb0a3e1e4">reply rate from personalized outbound</p>
           </div>
-          <div className="relative flex flex-col justify-end bg-success p-ds-lg text-success-foreground md:col-span-5 md:row-span-2" data-oid="36407df3e9">
+          <div className="@container relative flex min-w-0 flex-col justify-end bg-success p-ds-lg text-success-foreground md:col-span-5 md:row-span-2" data-oid="36407df3e9">
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-background/20 via-transparent to-transparent" data-oid="3c1ad52ba6" />
-            <p className="type-display relative text-6xl xl:text-7xl" data-oid="34ec82a525">&lt;15 min</p>
+            <p className="type-display relative whitespace-nowrap text-4xl @3xs:text-5xl @2xs:text-6xl @xs:text-7xl" data-oid="34ec82a525">&lt;15 min</p>
             <p className="type-body relative mt-ds-xs text-lg" data-oid="ec29e2a02f">lead response time, cut down from hours</p>
           </div>
-          <div className="relative flex flex-col justify-end bg-secondary p-ds-lg text-secondary-foreground md:col-span-4" data-oid="d1025762f0">
+          <div className="relative flex min-w-0 flex-col justify-end bg-secondary p-ds-lg text-secondary-foreground md:col-span-4" data-oid="d1025762f0">
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-background/20 via-transparent to-transparent" data-oid="95dee1e12d" />
             <p className="type-display relative text-6xl" data-oid="6eb461aabf">4x</p>
             <p className="type-body relative mt-ds-xs text-lg" data-oid="00506d25fc">reactivation of dormant users vs. a control group</p>
           </div>
-          <div aria-hidden="true" className="hidden bg-[hsl(221.7_69.7%_74.1%)] md:col-span-3 md:block" data-oid="4fcbafef0a" />
+          <div aria-hidden="true" className="relative hidden overflow-hidden bg-primary md:col-span-3 md:block" data-oid="4fcbafef0a">
+            <svg viewBox="0 0 200 200" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" data-oid="7234799598">
+              <g stroke="var(--foreground)" strokeWidth="4" strokeLinejoin="round" vectorEffect="non-scaling-stroke">
+                <polygon points="0,0 92,0 58,74 0,96" fill="var(--primary)" vectorEffect="non-scaling-stroke" />
+                <polygon points="92,0 200,0 200,62 128,88 58,74" fill="hsl(227.5 72% 21%)" vectorEffect="non-scaling-stroke" />
+                <polygon points="0,96 58,74 84,138 0,170" fill="hsl(260.2 53.4% 40.4%)" vectorEffect="non-scaling-stroke" />
+                <polygon points="58,74 128,88 84,138" fill="var(--accent)" vectorEffect="non-scaling-stroke" />
+                <polygon points="128,88 200,62 200,148 150,160 84,138" fill="var(--secondary)" vectorEffect="non-scaling-stroke" />
+                <polygon points="0,170 84,138 150,160 120,200 0,200" fill="var(--primary)" vectorEffect="non-scaling-stroke" />
+                <polygon points="150,160 200,148 200,200 120,200" fill="var(--success)" vectorEffect="non-scaling-stroke" />
+              </g>
+            </svg>
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-background/25 via-transparent to-foreground/15" data-oid="bbc4ac21a0" />
+          </div>
         </div>
       </div>
     </section>
