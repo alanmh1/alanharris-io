@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type PointerEvent } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from "react"
 
 const W = 600
 const H = 720
@@ -152,11 +152,318 @@ const CHART_PANES = buildChart()
 
 const ARCH = `M0,${H} V300 A300,300 0 0 1 ${W},300 V${H} Z`
 
+// ---------- wipe-to-clean dust layer ----------
+const VB = { x: -8, y: -8, w: W + 16, h: H + 16 }
+const BRUSH = 30 // css px radius → ~60px soft stroke
+const CELL = 24
+const CLEAN_TARGET = 0.7
+const GRID_C = Math.ceil(W / CELL)
+const GRID_R = Math.ceil(H / CELL)
+const INSIDE = new Uint8Array(GRID_C * GRID_R)
+let INSIDE_TOTAL = 0
+for (let gy = 0; gy < GRID_R; gy++) {
+  for (let gx = 0; gx < GRID_C; gx++) {
+    const cx = gx * CELL + CELL / 2
+    const cy = gy * CELL + CELL / 2
+    if (cy >= 300 || (cx - 300) ** 2 + (cy - 300) ** 2 <= 300 ** 2) {
+      INSIDE[gy * GRID_C + gx] = 1
+      INSIDE_TOTAL++
+    }
+  }
+}
+
+// Slow serpentine path for the touch auto-wipe (svg units).
+const AUTO_PATH: Pt[] = []
+for (let i = 0, y = 110; y <= 690; y += 80, i++) {
+  AUTO_PATH.push(i % 2 === 0 ? [30, y] : [570, y])
+  AUTO_PATH.push(i % 2 === 0 ? [570, y] : [30, y])
+}
+
+function drawDust(ctx: CanvasRenderingContext2D) {
+  const rand = seeded(42)
+  ctx.save()
+  ctx.clip(new Path2D(ARCH))
+  ctx.fillStyle = "rgba(128, 112, 92, 0.58)"
+  ctx.fillRect(0, 0, W, H)
+  for (let i = 0; i < 16; i++) {
+    const x = rand() * W
+    const y = rand() * H
+    const r = 50 + rand() * 120
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, rand() > 0.45 ? "rgba(84, 68, 50, 0.34)" : "rgba(220, 206, 182, 0.3)")
+    g.addColorStop(1, "rgba(128, 112, 92, 0)")
+    ctx.fillStyle = g
+    ctx.fillRect(x - r, y - r, r * 2, r * 2)
+  }
+  ctx.lineCap = "round"
+  for (let i = 0; i < 10; i++) {
+    const x = rand() * W
+    const y = rand() * H * 0.85
+    const len = 80 + rand() * 200
+    ctx.strokeStyle = rand() > 0.5 ? `rgba(96, 80, 60, ${0.12 + rand() * 0.12})` : `rgba(230, 218, 196, ${0.12 + rand() * 0.12})`
+    ctx.lineWidth = 6 + rand() * 16
+    ctx.beginPath()
+    ctx.moveTo(x, y)
+    ctx.quadraticCurveTo(x + (rand() - 0.5) * 70, y + len * 0.5, x + (rand() - 0.5) * 40, y + len)
+    ctx.stroke()
+  }
+  for (let i = 0; i < 1400; i++) {
+    ctx.fillStyle = rand() > 0.5 ? `rgba(70, 56, 40, ${0.08 + rand() * 0.18})` : `rgba(235, 225, 205, ${0.08 + rand() * 0.18})`
+    ctx.fillRect(rand() * W, rand() * H, 1 + rand() * 2.2, 1 + rand() * 2.2)
+  }
+  ctx.restore()
+}
+
+function erase(ctx: CanvasRenderingContext2D, a: Pt, b: Pt, r: number) {
+  ctx.save()
+  ctx.clip(new Path2D(ARCH))
+  ctx.globalCompositeOperation = "destination-out"
+  const dist = Math.hypot(b[0] - a[0], b[1] - a[1])
+  const steps = Math.max(1, Math.ceil(dist / (r * 0.25)))
+  for (let i = 0; i <= steps; i++) {
+    const x = a[0] + ((b[0] - a[0]) * i) / steps
+    const y = a[1] + ((b[1] - a[1]) * i) / steps
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r)
+    g.addColorStop(0, "rgba(0, 0, 0, 0.9)")
+    g.addColorStop(0.55, "rgba(0, 0, 0, 0.55)")
+    g.addColorStop(1, "rgba(0, 0, 0, 0)")
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+type Spark = { id: number; x: number; y: number; size: number; delay: number }
+type Stroke = { r: number; pts: Pt[] }
+
+function animateSpark(el: HTMLSpanElement | null) {
+  if (!el || el.dataset.anim) return
+  el.dataset.anim = "1"
+  el.animate(
+    [
+      { opacity: 0, transform: "translate(-50%, -50%) scale(0.2) rotate(0deg)" },
+      { opacity: 1, transform: "translate(-50%, -50%) scale(1) rotate(45deg)", offset: 0.4 },
+      { opacity: 0, transform: "translate(-50%, -50%) scale(0.3) rotate(90deg)" },
+    ],
+    { duration: 700, delay: Number(el.dataset.delay || 0), easing: "ease-out", fill: "both" },
+  )
+}
+
 export function StainedGlassPanel() {
   const background = useMemo(buildBackground, [])
   const wrapRef = useRef<HTMLDivElement>(null)
   const glowRef = useRef<SVGRadialGradientElement>(null)
   const target = useRef({ x: 300, y: 260, hovering: false })
+
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const ragRef = useRef<HTMLDivElement>(null)
+  const geo = useRef({ s: 1, ox: 0, oy: 0 })
+  const strokes = useRef<Stroke[]>([])
+  const lastPt = useRef<Pt | null>(null)
+  const cleaned = useRef(new Uint8Array(GRID_C * GRID_R))
+  const cleanedCount = useRef(0)
+  const doneRef = useRef(false)
+  const pressed = useRef(false)
+  const userTouched = useRef(false)
+  const autoRef = useRef(false)
+  const lastSpark = useRef(0)
+  const sparkId = useRef(0)
+  const [reduced] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+  const [wiped, setWiped] = useState(false)
+  const [done, setDone] = useState(reduced)
+  const [sparks, setSparks] = useState<Spark[]>([])
+
+  const toCss = (p: Pt): Pt => {
+    const g = geo.current
+    return [g.ox + (p[0] - VB.x) * g.s, g.oy + (p[1] - VB.y) * g.s]
+  }
+
+  const addSparks = useCallback((list: Omit<Spark, "id">[]) => {
+    const items = list.map((s) => ({ ...s, id: ++sparkId.current }))
+    setSparks((prev) => [...prev, ...items])
+    const ids = new Set(items.map((s) => s.id))
+    const maxDelay = Math.max(...items.map((s) => s.delay))
+    window.setTimeout(() => setSparks((prev) => prev.filter((s) => !ids.has(s.id))), 800 + maxDelay)
+  }, [])
+
+  const finish = useCallback(() => {
+    if (doneRef.current) return
+    doneRef.current = true
+    autoRef.current = false
+    setDone(true)
+    const rand = Math.random
+    const list: Omit<Spark, "id">[] = []
+    for (let i = 0; i < 11; i++) {
+      let p: Pt = [0, 0]
+      do {
+        p = [40 + rand() * (W - 80), 40 + rand() * (H - 80)]
+      } while (p[1] < 300 && (p[0] - 300) ** 2 + (p[1] - 300) ** 2 > 260 ** 2)
+      const [x, y] = toCss(p)
+      list.push({ x, y, size: 18 + rand() * 18, delay: rand() * 450 })
+    }
+    addSparks(list)
+  }, [addSparks])
+
+  const wipe = useCallback(
+    (p: Pt, r: number) => {
+      if (doneRef.current) return
+      const ctx = canvasRef.current?.getContext("2d")
+      if (!ctx) return
+      const last = lastPt.current
+      if (!last) strokes.current.push({ r, pts: [p] })
+      else strokes.current[strokes.current.length - 1].pts.push(p)
+      erase(ctx, last ?? p, p, r)
+      lastPt.current = p
+
+      // mark coverage cells along the segment
+      let fresh = false
+      const a = last ?? p
+      const dist = Math.hypot(p[0] - a[0], p[1] - a[1])
+      const steps = Math.max(1, Math.ceil(dist / (CELL / 2)))
+      const reach = r * 0.75
+      for (let i = 0; i <= steps; i++) {
+        const x = a[0] + ((p[0] - a[0]) * i) / steps
+        const y = a[1] + ((p[1] - a[1]) * i) / steps
+        const gx0 = Math.max(0, Math.floor((x - reach) / CELL))
+        const gx1 = Math.min(GRID_C - 1, Math.floor((x + reach) / CELL))
+        const gy0 = Math.max(0, Math.floor((y - reach) / CELL))
+        const gy1 = Math.min(GRID_R - 1, Math.floor((y + reach) / CELL))
+        for (let gy = gy0; gy <= gy1; gy++) {
+          for (let gx = gx0; gx <= gx1; gx++) {
+            const idx = gy * GRID_C + gx
+            if (!INSIDE[idx] || cleaned.current[idx]) continue
+            const cx = gx * CELL + CELL / 2
+            const cy = gy * CELL + CELL / 2
+            if ((cx - x) ** 2 + (cy - y) ** 2 <= reach * reach) {
+              cleaned.current[idx] = 1
+              cleanedCount.current++
+              fresh = true
+            }
+          }
+        }
+      }
+      if (!fresh) return
+      setWiped(true)
+      const now = performance.now()
+      if (now - lastSpark.current > 280) {
+        lastSpark.current = now
+        const n = 2 + Math.round(Math.random())
+        const list: Omit<Spark, "id">[] = []
+        for (let i = 0; i < n; i++) {
+          const ang = Math.random() * Math.PI * 2
+          const d = Math.random() * r * 0.8
+          const [x, y] = toCss([p[0] + Math.cos(ang) * d, p[1] + Math.sin(ang) * d])
+          list.push({ x, y, size: 9 + Math.random() * 8, delay: i * 90 })
+        }
+        addSparks(list)
+      }
+      if (cleanedCount.current / INSIDE_TOTAL >= CLEAN_TARGET) finish()
+    },
+    [addSparks, finish],
+  )
+
+  // size canvas, draw dust, replay any strokes (keeps progress across resizes)
+  useEffect(() => {
+    if (reduced) return
+    const el = wrapRef.current
+    const c = canvasRef.current
+    if (!el || !c) return
+    const setup = () => {
+      const w = el.clientWidth
+      const h = el.clientHeight
+      if (!w || !h) return
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const s = Math.min(w / VB.w, h / VB.h)
+      const ox = (w - VB.w * s) / 2
+      const oy = (h - VB.h * s) / 2
+      geo.current = { s, ox, oy }
+      c.width = Math.round(w * dpr)
+      c.height = Math.round(h * dpr)
+      const ctx = c.getContext("2d")
+      if (!ctx) return
+      ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (ox - VB.x * s), dpr * (oy - VB.y * s))
+      drawDust(ctx)
+      for (const st of strokes.current) {
+        st.pts.forEach((p, i) => erase(ctx, i === 0 ? p : st.pts[i - 1], p, st.r))
+      }
+    }
+    setup()
+    const ro = new ResizeObserver(setup)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [reduced])
+
+  // touch devices: slow automatic wipe after 3s without interaction
+  useEffect(() => {
+    if (reduced || !window.matchMedia("(hover: none)").matches) return
+    let raf = 0
+    const timer = window.setTimeout(() => {
+      if (userTouched.current || doneRef.current) return
+      autoRef.current = true
+      lastPt.current = null
+      const lens = AUTO_PATH.slice(1).map((p, i) => Math.hypot(p[0] - AUTO_PATH[i][0], p[1] - AUTO_PATH[i][1]))
+      const total = lens.reduce((a, b) => a + b, 0)
+      let travel = 0
+      let prev = performance.now()
+      const step = (t: number) => {
+        if (!autoRef.current || doneRef.current) return
+        travel += ((t - prev) / 1000) * 320
+        prev = t
+        let rem = Math.min(travel, total)
+        let seg = 0
+        while (seg < lens.length - 1 && rem > lens[seg]) rem -= lens[seg++]
+        const a = AUTO_PATH[seg]
+        const b = AUTO_PATH[seg + 1]
+        const k = lens[seg] ? rem / lens[seg] : 0
+        wipe([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], 44)
+        if (travel < total) raf = requestAnimationFrame(step)
+        else finish()
+      }
+      raf = requestAnimationFrame(step)
+    }, 3000)
+    return () => {
+      window.clearTimeout(timer)
+      cancelAnimationFrame(raf)
+    }
+  }, [reduced, wipe, finish])
+
+  const toSvg = (e: PointerEvent<HTMLDivElement>): Pt => {
+    const r = wrapRef.current!.getBoundingClientRect()
+    const g = geo.current
+    return [(e.clientX - r.left - g.ox) / g.s + VB.x, (e.clientY - r.top - g.oy) / g.s + VB.y]
+  }
+
+  const moveRag = (e: PointerEvent<HTMLDivElement>) => {
+    const rag = ragRef.current
+    const el = wrapRef.current
+    if (!rag || !el || e.pointerType !== "mouse") return
+    const r = el.getBoundingClientRect()
+    rag.dataset.show = "true"
+    rag.style.transform = `translate(${e.clientX - r.left - 22}px, ${e.clientY - r.top - 22}px) rotate(-12deg)`
+  }
+
+  const onDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (reduced || e.pointerType === "mouse") return
+    userTouched.current = true
+    autoRef.current = false
+    pressed.current = true
+    lastPt.current = null
+    e.currentTarget.setPointerCapture(e.pointerId)
+    wipe(toSvg(e), BRUSH / geo.current.s)
+  }
+
+  const onUp = () => {
+    pressed.current = false
+    lastPt.current = null
+  }
+
+  const onLeave = () => {
+    target.current.hovering = false
+    lastPt.current = null
+    if (ragRef.current) ragRef.current.dataset.show = "false"
+  }
 
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -190,14 +497,24 @@ export function StainedGlassPanel() {
     target.current.hovering = true
     target.current.x = ((e.clientX - r.left) / r.width) * W
     target.current.y = ((e.clientY - r.top) / r.height) * H
+    if (reduced) return
+    moveRag(e)
+    if (e.pointerType === "mouse") userTouched.current = true
+    if (e.pointerType === "mouse" || pressed.current) wipe(toSvg(e), BRUSH / geo.current.s)
   }
 
   return (
+    <div className="mx-auto w-full max-w-[560px]" data-oid="9448ba0fee" data-oid-component-root="true" data-oid-callsite-deletable="true" data-oid-callsite-single="true" data-oid-text-editable="false" data-oid-text-source="element:div|expression:70351a9953d1">
     <div
       ref={wrapRef}
       onPointerMove={onMove}
-      onPointerLeave={() => (target.current.hovering = false)}
-      className="relative mx-auto aspect-[600/720] w-full max-w-[560px]" data-oid="0593f64dd0" data-oid-component-root="true" data-oid-callsite-deletable="true" data-oid-callsite-single="true"
+      onPointerDown={onDown}
+      onPointerUp={onUp}
+      onPointerCancel={onUp}
+      onPointerLeave={onLeave}
+      data-wipe={!reduced}
+      data-done={done}
+      className="relative aspect-[600/720] w-full data-[wipe=true]:cursor-none data-[wipe=true]:touch-none data-[done=true]:touch-auto" data-oid="0593f64dd0" data-oid-text-editable="false" data-oid-text-source="element:div|element:svg|expression:88734c5b4e24|expression:87e26346c4b6|expression:e2d452134cf7"
     >
       <div className="pointer-events-none absolute -inset-10 rounded-full bg-gradient-to-tr from-primary/25 via-accent/30 to-secondary/25 blur-3xl" data-oid="74ba9256de" />
       <svg
@@ -244,6 +561,46 @@ export function StainedGlassPanel() {
         </g>
         <path d={ARCH} fill="none" stroke="var(--foreground)" strokeWidth="12" strokeLinejoin="round" />
       </svg>
+      {!reduced && (
+        <canvas
+          ref={canvasRef}
+          aria-hidden="true"
+          data-done={done}
+          className="pointer-events-none absolute inset-0 z-10 h-full w-full opacity-100 transition-opacity duration-700 data-[done=true]:opacity-0" data-oid="06383203cb"
+        />
+      )}
+      {sparks.map((sp) => (
+        <span
+          key={sp.id}
+          ref={animateSpark}
+          data-delay={sp.delay}
+          aria-hidden="true"
+          className="pointer-events-none absolute z-20 opacity-0"
+          style={{ left: sp.x, top: sp.y, width: sp.size, height: sp.size }} data-oid="67848f43bd" data-oid-shared="true" data-oid-instance-targetable="true" data-oid-style-dynamic="left,top,width,height"
+        >
+          <svg viewBox="0 0 24 24" className="h-full w-full drop-shadow-[0_0_6px_rgba(255,255,255,0.95)]" data-oid="c5bc1c183d" data-oid-shared="true" data-oid-instance-targetable="true">
+            <path d="M12 0 L14 10 L24 12 L14 14 L12 24 L10 14 L0 12 L10 10 Z" fill="#ffffff" />
+          </svg>
+        </span>
+      ))}
+      {!reduced && (
+        <div ref={ragRef} aria-hidden="true" data-show="false" className="pointer-events-none absolute left-0 top-0 z-30 hidden h-11 w-11 data-[show=true]:block" data-oid="4f30655893">
+          <svg viewBox="0 0 48 48" className="h-full w-full drop-shadow-[2px_3px_0_var(--foreground)]" data-oid="f73dec910e">
+            <path d="M8 14 C14 8, 22 12, 28 8 C34 5, 40 9, 42 14 L40 34 C34 40, 26 36, 20 40 C14 43, 8 39, 6 34 Z" fill="var(--accent)" stroke="var(--foreground)" strokeWidth="3" strokeLinejoin="round" />
+            <path d="M12 20 C18 17, 26 22, 36 18 M11 28 C18 25, 26 30, 35 26" fill="none" stroke="var(--foreground)" strokeWidth="2" strokeLinecap="round" opacity="0.55" />
+            <path d="M28 9 L38 33" fill="none" stroke="var(--secondary)" strokeWidth="3" strokeLinecap="round" />
+          </svg>
+        </div>
+      )}
+    </div>
+      {!reduced && (
+        <p
+          data-hidden={wiped}
+          className="type-heading mt-ds-lg -rotate-2 text-center text-2xl font-normal italic text-muted-foreground opacity-100 transition-opacity duration-700 data-[hidden=true]:opacity-0" data-oid="e53f8bde33"
+        >
+          go on, give it a wipe
+        </p>
+      )}
     </div>
   )
 }
