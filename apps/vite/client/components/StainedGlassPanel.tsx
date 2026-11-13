@@ -7,27 +7,26 @@ const ROWS = 6
 
 // Jewel primitives from the design system (violet + light tints have no semantic token).
 const VIOLET = "hsl(260.2 53.4% 40.4%)"
-const VIOLET_LIGHT = "hsl(259.7 66.7% 77.6%)"
-const COBALT_LIGHT = "hsl(221.7 69.7% 74.1%)"
+const VIOLET_DEEP = "hsl(262 55% 28%)"
 const COBALT_DEEP = "hsl(227.5 72% 21%)"
-const RUBY_LIGHT = "hsl(350.2 74.1% 77.3%)"
-const EMERALD_LIGHT = "hsl(147.7 46.4% 67.1%)"
+const RUBY_DEEP = "hsl(347 70% 25%)"
 const AMBER_MID = "hsl(37.1 81.6% 51%)"
 const AMBER_PALE = "hsl(41.9 91.5% 90.8%)"
 
+// Darker panes only, so the amber + cream growth line reads clearly on top.
 const PALETTE = [
   "var(--primary)",
   "var(--secondary)",
-  "var(--success)",
   VIOLET,
-  COBALT_LIGHT,
   COBALT_DEEP,
   "var(--primary)",
-  RUBY_LIGHT,
-  EMERALD_LIGHT,
-  VIOLET_LIGHT,
+  RUBY_DEEP,
+  VIOLET_DEEP,
   VIOLET,
   "var(--primary)",
+  "var(--secondary)",
+  COBALT_DEEP,
+  "var(--success)",
 ]
 
 function seeded(seed: number) {
@@ -78,15 +77,78 @@ function buildBackground(): Pane[] {
   return panes
 }
 
-const ARROW: Pane[] = [
-  { points: "62,669 219,461 118,711", fill: "var(--accent)", opacity: 1 },
-  { points: "219,461 275,503 118,711", fill: AMBER_MID, opacity: 1 },
-  { points: "219,461 377,254 275,503", fill: AMBER_PALE, opacity: 1 },
-  { points: "377,254 433,296 275,503", fill: "var(--accent)", opacity: 1 },
-  { points: "320,186 530,96 448,222", fill: AMBER_PALE, opacity: 1 },
-  { points: "530,96 486,366 448,222", fill: AMBER_MID, opacity: 1 },
-  { points: "320,186 448,222 486,366", fill: "var(--accent)", opacity: 1 },
+type Pt = [number, number]
+
+// Growth chart: peaks and valleys trending up, left to right, ending top-right.
+const CHART: Pt[] = [
+  [-10, 610],
+  [100, 480],
+  [168, 548],
+  [262, 372],
+  [326, 440],
+  [404, 262],
+  [450, 318],
+  [500, 196],
 ]
+const HALF = 21
+
+const CREAM_FILLS = ["var(--background)", AMBER_PALE]
+const AMBER_FILLS = ["var(--accent)", AMBER_MID]
+
+function buildChart(): Pane[] {
+  // subdivide each segment once for a more glass-cut look
+  const pts: Pt[] = []
+  CHART.forEach((p, i) => {
+    if (i > 0) {
+      const q = CHART[i - 1]
+      pts.push([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2])
+    }
+    pts.push(p)
+  })
+  const norm = (a: Pt, b: Pt): Pt => {
+    const dx = b[0] - a[0]
+    const dy = b[1] - a[1]
+    const l = Math.hypot(dx, dy)
+    return [-dy / l, dx / l]
+  }
+  const top: Pt[] = []
+  const bot: Pt[] = []
+  pts.forEach((p, i) => {
+    const n1 = i > 0 ? norm(pts[i - 1], p) : norm(p, pts[i + 1])
+    const n2 = i < pts.length - 1 ? norm(p, pts[i + 1]) : n1
+    let mx = n1[0] + n2[0]
+    let my = n1[1] + n2[1]
+    const ml = Math.hypot(mx, my)
+    mx /= ml
+    my /= ml
+    const len = Math.min(HALF / (mx * n1[0] + my * n1[1]), HALF * 1.9)
+    // n points to the visual underside for a left-to-right line
+    bot.push([p[0] + mx * len, p[1] + my * len])
+    top.push([p[0] - mx * len, p[1] - my * len])
+  })
+  const fmt = (p: Pt[]) => p.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")
+  const panes: Pane[] = []
+  for (let i = 0; i < pts.length - 1; i++) {
+    panes.push({ points: fmt([top[i], top[i + 1], pts[i + 1], pts[i]]), fill: CREAM_FILLS[i % 2], opacity: 1 })
+    panes.push({ points: fmt([pts[i], pts[i + 1], bot[i + 1], bot[i]]), fill: AMBER_FILLS[i % 2], opacity: 1 })
+  }
+  // arrowhead along the final segment direction
+  const end = pts[pts.length - 1]
+  const prev = pts[pts.length - 2]
+  const dl = Math.hypot(end[0] - prev[0], end[1] - prev[1])
+  const d: Pt = [(end[0] - prev[0]) / dl, (end[1] - prev[1]) / dl]
+  const n: Pt = [-d[1], d[0]]
+  const base: Pt = [end[0] - d[0] * 6, end[1] - d[1] * 6]
+  const tip: Pt = [end[0] + d[0] * 74, end[1] + d[1] * 74]
+  const wing = HALF * 2.7
+  const wTop: Pt = [base[0] - n[0] * wing, base[1] - n[1] * wing]
+  const wBot: Pt = [base[0] + n[0] * wing, base[1] + n[1] * wing]
+  panes.push({ points: fmt([wTop, tip, base]), fill: "var(--background)", opacity: 1 })
+  panes.push({ points: fmt([base, tip, wBot]), fill: "var(--accent)", opacity: 1 })
+  return panes
+}
+
+const CHART_PANES = buildChart()
 
 const ARCH = `M0,${H} V300 A300,300 0 0 1 ${W},300 V${H} Z`
 
@@ -142,7 +204,7 @@ export function StainedGlassPanel() {
         viewBox={`-8 -8 ${W + 16} ${H + 16}`}
         className="relative h-full w-full drop-shadow-[10px_12px_0_var(--foreground)]"
         role="img"
-        aria-label="A stained-glass window of jewel-toned panes with a golden arrow rising toward the top right" data-oid="52c52a2bb9"
+        aria-label="A stained-glass window of jewel-toned panes with an amber and cream growth chart line zigzagging upward to an arrowhead at the top right" data-oid="52c52a2bb9"
       >
         <defs>
           <clipPath id="sg-arch">
@@ -170,17 +232,15 @@ export function StainedGlassPanel() {
               className="transition-[filter] duration-500 hover:brightness-125"
             />
           ))}
-          <circle cx="138" cy="200" r="52" fill={AMBER_PALE} className="transition-[filter] duration-500 hover:brightness-110" />
-          <circle cx="138" cy="200" r="26" fill="var(--accent)" />
+          <line x1="0" y1="480" x2={W} y2="480" strokeWidth="7" className="pointer-events-none" />
+          <line x1="0" y1="240" x2={W} y2="240" strokeWidth="7" className="pointer-events-none" />
           <g strokeWidth="5">
-            {ARROW.map((p, i) => (
+            {CHART_PANES.map((p, i) => (
               <polygon key={i} points={p.points} fill={p.fill} className="transition-[filter] duration-500 hover:brightness-110" />
             ))}
           </g>
           <rect x="0" y="0" width={W} height={H} fill="url(#sg-sheen)" stroke="none" className="pointer-events-none" />
           <rect x="0" y="0" width={W} height={H} fill="url(#sg-glow)" stroke="none" className="pointer-events-none" style={{ mixBlendMode: "screen" }} />
-          <line x1="0" y1="480" x2={W} y2="480" strokeWidth="7" className="pointer-events-none" />
-          <line x1="0" y1="240" x2={W} y2="240" strokeWidth="7" className="pointer-events-none" />
         </g>
         <path d={ARCH} fill="none" stroke="var(--foreground)" strokeWidth="12" strokeLinejoin="round" />
       </svg>
