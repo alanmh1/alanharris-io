@@ -154,7 +154,7 @@ const ARCH = `M0,${H} V300 A300,300 0 0 1 ${W},300 V${H} Z`
 
 // ---------- wipe-to-clean dust layer ----------
 const VB = { x: -8, y: -8, w: W + 16, h: H + 16 }
-const BRUSH = 30 // css px radius → ~60px soft stroke
+const BRUSH = 45 // css px radius → ~90px soft stroke, matches the rag
 const CELL = 24
 const CLEAN_TARGET = 0.7
 const GRID_C = Math.ceil(W / CELL)
@@ -210,6 +210,38 @@ function drawDust(ctx: CanvasRenderingContext2D) {
   for (let i = 0; i < 1400; i++) {
     ctx.fillStyle = rand() > 0.5 ? `rgba(70, 56, 40, ${0.08 + rand() * 0.18})` : `rgba(235, 225, 205, ${0.08 + rand() * 0.18})`
     ctx.fillRect(rand() * W, rand() * H, 1 + rand() * 2.2, 1 + rand() * 2.2)
+  }
+  ctx.restore()
+}
+
+// "clean me" traced into the dust with a fingertip, lower-left below the chart line
+function drawMessage(ctx: CanvasRenderingContext2D) {
+  const rand = seeded(7)
+  ctx.save()
+  ctx.clip(new Path2D(ARCH))
+  ctx.globalCompositeOperation = "destination-out"
+  ctx.font = "italic 400 56px Fraunces, serif"
+  ctx.textBaseline = "alphabetic"
+  ctx.lineJoin = "round"
+  ctx.lineCap = "round"
+  ctx.shadowColor = "rgba(0, 0, 0, 0.7)"
+  ctx.shadowBlur = 5
+  ctx.fillStyle = "rgba(0, 0, 0, 0.92)"
+  ctx.strokeStyle = "rgba(0, 0, 0, 0.85)"
+  let x = 46
+  const base = 684
+  for (const ch of "clean me") {
+    const w = ctx.measureText(ch).width
+    if (ch !== " ") {
+      ctx.save()
+      ctx.translate(x + w / 2, base + (rand() - 0.5) * 7 - (x - 46) * 0.03)
+      ctx.rotate((rand() - 0.5) * 0.18 - 0.05)
+      ctx.lineWidth = 2.5 + rand() * 1.5
+      ctx.fillText(ch, -w / 2, 0)
+      ctx.strokeText(ch, -w / 2, 0)
+      ctx.restore()
+    }
+    x += w + 1 + rand() * 3
   }
   ctx.restore()
 }
@@ -271,7 +303,6 @@ export function StainedGlassPanel() {
   const lastSpark = useRef(0)
   const sparkId = useRef(0)
   const [reduced] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
-  const [wiped, setWiped] = useState(false)
   const [done, setDone] = useState(reduced)
   const [sparks, setSparks] = useState<Spark[]>([])
 
@@ -345,7 +376,6 @@ export function StainedGlassPanel() {
         }
       }
       if (!fresh) return
-      setWiped(true)
       const now = performance.now()
       if (now - lastSpark.current > 280) {
         lastSpark.current = now
@@ -385,14 +415,21 @@ export function StainedGlassPanel() {
       if (!ctx) return
       ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (ox - VB.x * s), dpr * (oy - VB.y * s))
       drawDust(ctx)
+      drawMessage(ctx)
       for (const st of strokes.current) {
         st.pts.forEach((p, i) => erase(ctx, i === 0 ? p : st.pts[i - 1], p, st.r))
       }
     }
     setup()
+    let alive = true
+    // redraw once Fraunces is ready so the traced letters use the real font
+    document.fonts?.ready.then(() => alive && setup())
     const ro = new ResizeObserver(setup)
     ro.observe(el)
-    return () => ro.disconnect()
+    return () => {
+      alive = false
+      ro.disconnect()
+    }
   }, [reduced])
 
   // touch devices: slow automatic wipe after 3s without interaction
@@ -441,7 +478,7 @@ export function StainedGlassPanel() {
     if (!rag || !el || e.pointerType !== "mouse") return
     const r = el.getBoundingClientRect()
     rag.dataset.show = "true"
-    rag.style.transform = `translate(${e.clientX - r.left - 22}px, ${e.clientY - r.top - 22}px) rotate(-12deg)`
+    rag.style.transform = `translate(${e.clientX - r.left - 28}px, ${e.clientY - r.top - 28}px) rotate(-12deg)`
   }
 
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
@@ -504,7 +541,7 @@ export function StainedGlassPanel() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[560px]" data-oid="9448ba0fee" data-oid-component-root="true" data-oid-callsite-deletable="true" data-oid-callsite-single="true" data-oid-text-editable="false" data-oid-text-source="element:div|expression:70351a9953d1">
+    <div className="mx-auto w-full max-w-[560px]" data-oid="9448ba0fee" data-oid-component-root="true" data-oid-callsite-deletable="true" data-oid-callsite-single="true">
     <div
       ref={wrapRef}
       onPointerMove={onMove}
@@ -514,7 +551,7 @@ export function StainedGlassPanel() {
       onPointerLeave={onLeave}
       data-wipe={!reduced}
       data-done={done}
-      className="relative aspect-[600/720] w-full data-[wipe=true]:cursor-none data-[wipe=true]:touch-none data-[done=true]:touch-auto" data-oid="0593f64dd0" data-oid-text-editable="false" data-oid-text-source="element:div|element:svg|expression:88734c5b4e24|expression:87e26346c4b6|expression:e2d452134cf7"
+      className="relative aspect-[600/720] w-full data-[wipe=true]:cursor-none data-[wipe=true]:touch-none data-[done=true]:touch-auto" data-oid="0593f64dd0" data-oid-text-editable="false" data-oid-text-source="element:div|element:svg|expression:0d2297d0d7a5|expression:2da6a5e41897|expression:c69dbc9c7ff0"
     >
       <div className="pointer-events-none absolute -inset-10 rounded-full bg-gradient-to-tr from-primary/25 via-accent/30 to-secondary/25 blur-3xl" data-oid="74ba9256de" />
       <svg
@@ -584,7 +621,7 @@ export function StainedGlassPanel() {
         </span>
       ))}
       {!reduced && (
-        <div ref={ragRef} aria-hidden="true" data-show="false" className="pointer-events-none absolute left-0 top-0 z-30 hidden h-11 w-11 data-[show=true]:block" data-oid="4f30655893">
+        <div ref={ragRef} aria-hidden="true" data-show="false" className="pointer-events-none absolute left-0 top-0 z-30 hidden h-14 w-14 data-[show=true]:block" data-oid="4f30655893">
           <svg viewBox="0 0 48 48" className="h-full w-full drop-shadow-[2px_3px_0_var(--foreground)]" data-oid="f73dec910e">
             <path d="M8 14 C14 8, 22 12, 28 8 C34 5, 40 9, 42 14 L40 34 C34 40, 26 36, 20 40 C14 43, 8 39, 6 34 Z" fill="var(--accent)" stroke="var(--foreground)" strokeWidth="3" strokeLinejoin="round" />
             <path d="M12 20 C18 17, 26 22, 36 18 M11 28 C18 25, 26 30, 35 26" fill="none" stroke="var(--foreground)" strokeWidth="2" strokeLinecap="round" opacity="0.55" />
@@ -593,14 +630,6 @@ export function StainedGlassPanel() {
         </div>
       )}
     </div>
-      {!reduced && (
-        <p
-          data-hidden={wiped}
-          className="type-heading mt-ds-lg -rotate-2 text-center text-2xl font-normal italic text-muted-foreground opacity-100 transition-opacity duration-700 data-[hidden=true]:opacity-0" data-oid="e53f8bde33"
-        >
-          go on, give it a wipe
-        </p>
-      )}
     </div>
   )
 }
