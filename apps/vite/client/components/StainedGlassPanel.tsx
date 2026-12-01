@@ -12,8 +12,12 @@ const COBALT_DEEP = "hsl(227.5 72% 21%)"
 const RUBY_DEEP = "hsl(347 70% 25%)"
 const AMBER_MID = "hsl(37.1 81.6% 51%)"
 const AMBER_PALE = "hsl(41.9 91.5% 90.8%)"
+// Brighter jewel panes for the funnel so it reads against the darker background.
+const EMERALD_MID = "hsl(152 52% 36%)"
+const RUBY_MID = "hsl(348 64% 44%)"
+const COBALT_MID = "hsl(224 62% 46%)"
+const VIOLET_MID = "hsl(262 46% 50%)"
 
-// Darker panes only, so the amber + cream growth line reads clearly on top.
 const PALETTE = [
   "var(--primary)",
   "var(--secondary)",
@@ -41,12 +45,15 @@ function seeded(seed: number) {
 }
 
 type Pane = { points: string; fill: string; opacity: number }
+type Pt = [number, number]
+
+const fmt = (p: Pt[]) => p.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")
 
 function buildBackground(): Pane[] {
   const rand = seeded(17)
-  const pts: [number, number][][] = []
+  const pts: Pt[][] = []
   for (let r = 0; r <= ROWS; r++) {
-    const row: [number, number][] = []
+    const row: Pt[] = []
     for (let c = 0; c <= COLS; c++) {
       const interiorX = c > 0 && c < COLS
       const interiorY = r > 0 && r < ROWS
@@ -57,7 +64,6 @@ function buildBackground(): Pane[] {
     pts.push(row)
   }
   const panes: Pane[] = []
-  const fmt = (p: [number, number][]) => p.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
       const a = pts[r][c]
@@ -67,7 +73,7 @@ function buildBackground(): Pane[] {
       const tris = (r + c) % 2 === 0 ? [[a, b, e], [a, e, d]] : [[a, b, d], [b, e, d]]
       for (const t of tris) {
         panes.push({
-          points: fmt(t as [number, number][]),
+          points: fmt(t as Pt[]),
           fill: PALETTE[Math.floor(rand() * PALETTE.length)],
           opacity: 0.82 + rand() * 0.18,
         })
@@ -77,30 +83,107 @@ function buildBackground(): Pane[] {
   return panes
 }
 
-type Pt = [number, number]
+// ---------- funnel ----------
+const F_TOP = 160
+const F_BOT = 470
+const SP_BOT = 556
+const LIP_BOT = SP_BOT + 14
+const FLOOR = 704
+const outerL = (t: number) => 110 + 152 * t
+const innerL = (t: number) => 158 + 124 * t
+const yAt = (t: number) => F_TOP + (F_BOT - F_TOP) * t
+const mirror = (x: number) => W - x
 
-// Growth chart: peaks and valleys trending up, left to right, ending top-right.
-const CHART: Pt[] = [
-  [-10, 610],
-  [100, 480],
-  [168, 548],
-  [262, 372],
-  [326, 440],
-  [404, 262],
-  [450, 318],
-  [500, 196],
+function buildFunnel(): Pane[] {
+  const panes: Pane[] = []
+  // interior glass, darker so the gold droplets glow
+  const bands = [0, 0.38, 0.72, 1]
+  bands.slice(1).forEach((t1, i) => {
+    const t0 = bands[i]
+    const y0 = yAt(t0)
+    const y1 = yAt(t1)
+    panes.push({ points: fmt([[innerL(t0), y0], [300, y0], [300, y1], [innerL(t1), y1]]), fill: i % 2 ? VIOLET_DEEP : COBALT_DEEP, opacity: 0.92 })
+    panes.push({ points: fmt([[300, y0], [mirror(innerL(t0)), y0], [mirror(innerL(t1)), y1], [300, y1]]), fill: i % 2 ? COBALT_DEEP : VIOLET_DEEP, opacity: 0.92 })
+  })
+  const wall = (breaks: number[], side: -1 | 1, fills: string[]) => {
+    const X = side < 0 ? (x: number) => x : mirror
+    breaks.slice(1).forEach((t1, i) => {
+      const t0 = breaks[i]
+      panes.push({
+        points: fmt([[X(outerL(t0)), yAt(t0)], [X(innerL(t0)), yAt(t0)], [X(innerL(t1)), yAt(t1)], [X(outerL(t1)), yAt(t1)]]),
+        fill: fills[i % fills.length],
+        opacity: 0.96,
+      })
+    })
+  }
+  wall([0, 0.3, 0.6, 1], -1, [RUBY_MID, EMERALD_MID, COBALT_MID])
+  wall([0, 0.15, 0.46, 0.78, 1], 1, [VIOLET_MID, RUBY_MID, EMERALD_MID, COBALT_MID])
+  // spout
+  panes.push({ points: fmt([[282, F_BOT], [318, F_BOT], [318, SP_BOT], [282, SP_BOT]]), fill: COBALT_DEEP, opacity: 0.92 })
+  panes.push({ points: fmt([[262, F_BOT], [282, F_BOT], [282, SP_BOT], [262, SP_BOT]]), fill: COBALT_MID, opacity: 0.96 })
+  panes.push({ points: fmt([[318, F_BOT], [338, F_BOT], [338, SP_BOT], [318, SP_BOT]]), fill: RUBY_MID, opacity: 0.96 })
+  panes.push({ points: fmt([[250, SP_BOT], [350, SP_BOT], [344, LIP_BOT], [256, LIP_BOT]]), fill: EMERALD_MID, opacity: 0.96 })
+  // rim
+  const xs = [96, 198, 300, 402, 504]
+  const bx = (x: number) => 110 + ((x - 96) / 408) * 380
+  const rimFills = [VIOLET_MID, EMERALD_MID, VIOLET_MID, EMERALD_MID]
+  xs.slice(1).forEach((x1, i) => {
+    const x0 = xs[i]
+    panes.push({ points: fmt([[x0, 136], [x1, 136], [bx(x1), F_TOP], [bx(x0), F_TOP]]), fill: rimFills[i], opacity: 0.96 })
+  })
+  return panes
+}
+
+type Crack = { side: -1 | 1; y: number; xi: number; xo: number; cx: number; cy: number; d: string }
+
+const CRACK_SPEC: [-1 | 1, number][] = [
+  [-1, 0.16],
+  [1, 0.3],
+  [-1, 0.46],
+  [1, 0.62],
+  [-1, 0.75],
+]
+
+const CRACKS: Crack[] = CRACK_SPEC.map(([side, t], k) => {
+  const y = yAt(t)
+  const xi = side < 0 ? innerL(t) : mirror(innerL(t))
+  const xo = side < 0 ? outerL(t) : mirror(outerL(t))
+  const a = xi - side * 3
+  const b = xo + side * 4
+  const offs = k % 2 ? [1, -6, 5, -7, 2] : [-2, 6, -5, 7, -1]
+  const pts: Pt[] = offs.map((o, i) => [a + ((b - a) * i) / 4, y + o])
+  return {
+    side,
+    y,
+    xi,
+    xo,
+    cx: (a + b) / 2,
+    cy: y,
+    d: "M" + pts.map(([x, py]) => `${x.toFixed(1)},${py.toFixed(1)}`).join(" L"),
+  }
+})
+
+// ---------- rising arrow (revealed once every leak is sealed) ----------
+const ARROW_PATH: Pt[] = [
+  [300, 566],
+  [306, 620],
+  [370, 662],
+  [460, 650],
+  [520, 590],
+  [545, 480],
+  [532, 360],
+  [522, 262],
 ]
 const HALF = 21
 
 const CREAM_FILLS = ["var(--background)", AMBER_PALE]
 const AMBER_FILLS = ["var(--accent)", AMBER_MID]
 
-function buildChart(): Pane[] {
-  // subdivide each segment once for a more glass-cut look
+function buildArrow(path: Pt[]): { panes: Pane[]; line: Pt[] } {
   const pts: Pt[] = []
-  CHART.forEach((p, i) => {
+  path.forEach((p, i) => {
     if (i > 0) {
-      const q = CHART[i - 1]
+      const q = path[i - 1]
       pts.push([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2])
     }
     pts.push(p)
@@ -122,17 +205,14 @@ function buildChart(): Pane[] {
     mx /= ml
     my /= ml
     const len = Math.min(HALF / (mx * n1[0] + my * n1[1]), HALF * 1.9)
-    // n points to the visual underside for a left-to-right line
     bot.push([p[0] + mx * len, p[1] + my * len])
     top.push([p[0] - mx * len, p[1] - my * len])
   })
-  const fmt = (p: Pt[]) => p.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")
   const panes: Pane[] = []
   for (let i = 0; i < pts.length - 1; i++) {
     panes.push({ points: fmt([top[i], top[i + 1], pts[i + 1], pts[i]]), fill: CREAM_FILLS[i % 2], opacity: 1 })
     panes.push({ points: fmt([pts[i], pts[i + 1], bot[i + 1], bot[i]]), fill: AMBER_FILLS[i % 2], opacity: 1 })
   }
-  // arrowhead along the final segment direction
   const end = pts[pts.length - 1]
   const prev = pts[pts.length - 2]
   const dl = Math.hypot(end[0] - prev[0], end[1] - prev[1])
@@ -145,12 +225,134 @@ function buildChart(): Pane[] {
   const wBot: Pt = [base[0] + n[0] * wing, base[1] + n[1] * wing]
   panes.push({ points: fmt([wTop, tip, base]), fill: "var(--background)", opacity: 1 })
   panes.push({ points: fmt([base, tip, wBot]), fill: "var(--accent)", opacity: 1 })
-  return panes
+  return { panes, line: [...pts, [end[0] + d[0] * 50, end[1] + d[1] * 50]] }
 }
 
-const CHART_PANES = buildChart()
+const FUNNEL_PANES = buildFunnel()
+const ARROW = buildArrow(ARROW_PATH)
+const ARROW_SEGS = ARROW.line.slice(1).map((p, i) => Math.hypot(p[0] - ARROW.line[i][0], p[1] - ARROW.line[i][1]))
+const ARROW_LEN = ARROW_SEGS.reduce((a, b) => a + b, 0)
+
+function alongArrow(s: number): Pt {
+  let rem = s
+  let i = 0
+  while (i < ARROW_SEGS.length - 1 && rem > ARROW_SEGS[i]) rem -= ARROW_SEGS[i++]
+  const a = ARROW.line[i]
+  const b = ARROW.line[i + 1]
+  const k = Math.min(1, rem / ARROW_SEGS[i])
+  return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]
+}
 
 const ARCH = `M0,${H} V300 A300,300 0 0 1 ${W},300 V${H} Z`
+const BOOK_HREF = "mailto:hello@alanharris.io?subject=30-min%20call"
+
+// ---------- gold droplets ----------
+type Drop = { x: number; y: number; u: number; fate: number; mode: 0 | 1 | 2 | 3 | 4; vx: number; vy: number; s: number; life: number }
+const SPEED = 62
+const LEAK_CHANCE = 0.42
+
+function pickFate(fromY: number, sealed: boolean[]) {
+  for (let i = 0; i < CRACKS.length; i++) {
+    if (CRACKS[i].y <= fromY + 2 || sealed[i]) continue
+    if (Math.random() < LEAK_CHANCE) return i
+  }
+  return -1
+}
+
+function stepDrops(drops: Drop[], dt: number, sealed: boolean[], state: { acc: number }) {
+  const complete = sealed.every(Boolean)
+  const interval = complete ? 0.24 : 0.6
+  state.acc += dt
+  while (state.acc >= interval) {
+    state.acc -= interval
+    if (drops.length < 90) {
+      const x = 300 + (Math.random() - 0.5) * 230
+      drops.push({ x, y: 82, u: Math.max(-0.85, Math.min(0.85, (x - 300) / 135)), fate: pickFate(F_TOP - 4, sealed), mode: 0, vx: 0, vy: 0, s: 0, life: 0 })
+    }
+  }
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const d = drops[i]
+    if (d.mode === 0) {
+      d.y += SPEED * dt
+      if (d.y >= F_BOT) {
+        d.mode = 2
+      } else if (d.y >= F_TOP) {
+        const t = (d.y - F_TOP) / (F_BOT - F_TOP)
+        const hw = 300 - innerL(t) - 7
+        if (d.fate >= 0) {
+          const c = CRACKS[d.fate]
+          if (c.y - d.y < 110) d.u += (c.side * 0.95 - d.u) * Math.min(1, dt * 2.2)
+        } else {
+          d.u += -d.u * dt * 0.25
+        }
+        d.x = 300 + d.u * hw
+        if (d.fate >= 0 && d.y >= CRACKS[d.fate].y) {
+          if (sealed[d.fate]) d.fate = pickFate(d.y, sealed)
+          else {
+            d.mode = 1
+            d.vx = CRACKS[d.fate].side * 48
+            d.vy = SPEED * 0.4
+          }
+        }
+      }
+    } else if (d.mode === 2) {
+      d.y += SPEED * dt
+      d.x += (300 - d.x) * Math.min(1, dt * 2)
+      if (d.y >= LIP_BOT) {
+        if (complete) {
+          d.mode = 3
+          d.s = 0
+        } else {
+          d.mode = 1
+          d.vx = 0
+          d.vy = SPEED
+        }
+      }
+    } else if (d.mode === 1) {
+      d.vy += 230 * dt
+      d.vx *= 1 - dt * 0.8
+      d.x += d.vx * dt
+      d.y += d.vy * dt
+      if (d.y >= FLOOR) {
+        d.y = FLOOR
+        d.mode = 4
+        d.life = 1.4
+      }
+    } else if (d.mode === 4) {
+      d.life -= dt
+      if (d.life <= 0) drops.splice(i, 1)
+    } else {
+      d.s += 120 * dt
+      if (d.s >= ARROW_LEN) drops.splice(i, 1)
+      else [d.x, d.y] = alongArrow(d.s)
+    }
+  }
+}
+
+function drawDrops(ctx: CanvasRenderingContext2D, drops: Drop[]) {
+  ctx.save()
+  ctx.clip(new Path2D(ARCH))
+  for (const d of drops) {
+    let alpha = 1
+    if (d.mode === 0 && d.y < F_TOP) alpha = Math.max(0, Math.min(1, (d.y - 82) / 50))
+    if (d.mode === 4) alpha = Math.max(0, d.life / 1.4)
+    const falling = d.mode === 1 && d.vy > 90
+    ctx.globalAlpha = alpha * 0.95
+    ctx.shadowColor = "rgba(255, 196, 72, 0.9)"
+    ctx.shadowBlur = 10
+    ctx.fillStyle = "hsl(42 95% 60%)"
+    ctx.beginPath()
+    ctx.ellipse(d.x, d.y, 4.2, falling ? 6 : d.mode === 4 ? 2.6 : 4.2, 0, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.shadowBlur = 0
+    ctx.fillStyle = "hsl(45 100% 92%)"
+    ctx.beginPath()
+    ctx.arc(d.x - 1.3, d.y - 1.4, 1.3, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+  ctx.globalAlpha = 1
+}
 
 // ---------- wipe-to-clean dust layer ----------
 const VB = { x: -8, y: -8, w: W + 16, h: H + 16 }
@@ -195,6 +397,15 @@ function drawDust(ctx: CanvasRenderingContext2D) {
     ctx.fillStyle = g
     ctx.fillRect(x - r, y - r, r * 2, r * 2)
   }
+  // a heavier patch of grime over each crack
+  for (const c of CRACKS) {
+    const g = ctx.createRadialGradient(c.cx, c.cy, 0, c.cx, c.cy, 54)
+    g.addColorStop(0, "rgba(78, 62, 44, 0.5)")
+    g.addColorStop(0.6, "rgba(90, 74, 56, 0.3)")
+    g.addColorStop(1, "rgba(90, 74, 56, 0)")
+    ctx.fillStyle = g
+    ctx.fillRect(c.cx - 54, c.cy - 54, 108, 108)
+  }
   ctx.lineCap = "round"
   for (let i = 0; i < 10; i++) {
     const x = rand() * W
@@ -214,7 +425,7 @@ function drawDust(ctx: CanvasRenderingContext2D) {
   ctx.restore()
 }
 
-// "clean me" traced into the dust with a fingertip, lower-left below the chart line.
+// "clean me" traced into the dust with a fingertip, lower-left.
 // Single-stroke cursive (baseline y=0, x-height ~-26, ascender ~-56).
 const SCRIPT_CLEAN =
   "M18,-22 C12,-30 0,-26 0,-12 C0,0 12,2 20,-6 " +
@@ -239,16 +450,13 @@ function drawMessage(ctx: CanvasRenderingContext2D) {
   ctx.rotate(-0.07)
   ctx.scale(1.15, 1.15)
   const words = [new Path2D(SCRIPT_CLEAN), new Path2D(SCRIPT_ME)]
-  // main fingertip pass
   ctx.strokeStyle = "rgba(0, 0, 0, 0.9)"
   ctx.lineWidth = 7
   words.forEach((p) => ctx.stroke(p))
-  // a second, slightly offset lighter pass so the edge feels uneven
   ctx.translate(0.9, 0.7)
   ctx.strokeStyle = "rgba(0, 0, 0, 0.45)"
   ctx.lineWidth = 5
   words.forEach((p) => ctx.stroke(p))
-  // pressure blobs where the finger landed and lifted
   ctx.fillStyle = "rgba(0, 0, 0, 0.85)"
   for (const [x, y, r] of [[18, -22, 4.6], [136, -6, 4.2], [158, -20, 4.8], [234, -8, 4.4]]) {
     ctx.beginPath()
@@ -301,26 +509,39 @@ export function StainedGlassPanel() {
   const glowRef = useRef<SVGRadialGradientElement>(null)
   const target = useRef({ x: 300, y: 260, hovering: false })
 
+  const [reduced] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const dropCanvasRef = useRef<HTMLCanvasElement>(null)
   const ragRef = useRef<HTMLDivElement>(null)
-  const geo = useRef({ s: 1, ox: 0, oy: 0 })
+  const geo = useRef({ s: 1, ox: 0, oy: 0, dpr: 1 })
   const strokes = useRef<Stroke[]>([])
   const lastPt = useRef<Pt | null>(null)
   const cleaned = useRef(new Uint8Array(GRID_C * GRID_R))
   const cleanedCount = useRef(0)
-  const doneRef = useRef(false)
+  const doneRef = useRef(reduced)
   const pressed = useRef(false)
   const userTouched = useRef(false)
   const autoRef = useRef(false)
   const lastSpark = useRef(0)
   const sparkId = useRef(0)
-  const [reduced] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+  const startedRef = useRef(false)
+  const sealedRef = useRef<boolean[]>(CRACKS.map(() => reduced))
   const [done, setDone] = useState(reduced)
+  const [sealed, setSealed] = useState<boolean[]>(() => CRACKS.map(() => reduced))
+  const [started, setStarted] = useState(false)
   const [sparks, setSparks] = useState<Spark[]>([])
+  const sealedCount = sealed.filter(Boolean).length
+  const complete = sealedCount === CRACKS.length
 
   const toCss = (p: Pt): Pt => {
     const g = geo.current
     return [g.ox + (p[0] - VB.x) * g.s, g.oy + (p[1] - VB.y) * g.s]
+  }
+
+  const markStarted = () => {
+    if (startedRef.current) return
+    startedRef.current = true
+    setStarted(true)
   }
 
   const addSparks = useCallback((list: Omit<Spark, "id">[]) => {
@@ -330,6 +551,21 @@ export function StainedGlassPanel() {
     const maxDelay = Math.max(...items.map((s) => s.delay))
     window.setTimeout(() => setSparks((prev) => prev.filter((s) => !ids.has(s.id))), 800 + maxDelay)
   }, [])
+
+  const sealCrack = useCallback(
+    (i: number) => {
+      if (sealedRef.current[i]) return
+      sealedRef.current = sealedRef.current.map((v, k) => v || k === i)
+      setSealed(sealedRef.current)
+      const c = CRACKS[i]
+      const [x, y] = toCss([c.cx, c.cy])
+      addSparks([
+        { x, y: y - 6, size: 12, delay: 250 },
+        { x: x + c.side * 14, y: y + 6, size: 9, delay: 420 },
+      ])
+    },
+    [addSparks],
+  )
 
   const finish = useCallback(() => {
     if (doneRef.current) return
@@ -347,28 +583,45 @@ export function StainedGlassPanel() {
       list.push({ x, y, size: 18 + rand() * 18, delay: rand() * 450 })
     }
     addSparks(list)
-  }, [addSparks])
+    // seal any cracks still open, one after another
+    let k = 0
+    CRACKS.forEach((_, i) => {
+      if (sealedRef.current[i]) return
+      window.setTimeout(() => sealCrack(i), 300 + k * 260)
+      k++
+    })
+  }, [addSparks, sealCrack])
+
+  useEffect(() => {
+    if (complete) finish()
+  }, [complete, finish])
 
   const wipe = useCallback(
     (p: Pt, r: number) => {
       if (doneRef.current) return
       const ctx = canvasRef.current?.getContext("2d")
       if (!ctx) return
+      markStarted()
       const last = lastPt.current
       if (!last) strokes.current.push({ r, pts: [p] })
       else strokes.current[strokes.current.length - 1].pts.push(p)
       erase(ctx, last ?? p, p, r)
       lastPt.current = p
 
-      // mark coverage cells along the segment
       let fresh = false
       const a = last ?? p
       const dist = Math.hypot(p[0] - a[0], p[1] - a[1])
       const steps = Math.max(1, Math.ceil(dist / (CELL / 2)))
       const reach = r * 0.75
+      const sealReach = r * 0.62
       for (let i = 0; i <= steps; i++) {
         const x = a[0] + ((p[0] - a[0]) * i) / steps
         const y = a[1] + ((p[1] - a[1]) * i) / steps
+        for (let k = 0; k < CRACKS.length; k++) {
+          if (sealedRef.current[k]) continue
+          const c = CRACKS[k]
+          if ((c.cx - x) ** 2 + (c.cy - y) ** 2 <= sealReach * sealReach) sealCrack(k)
+        }
         const gx0 = Math.max(0, Math.floor((x - reach) / CELL))
         const gx1 = Math.min(GRID_C - 1, Math.floor((x + reach) / CELL))
         const gy0 = Math.max(0, Math.floor((y - reach) / CELL))
@@ -403,14 +656,22 @@ export function StainedGlassPanel() {
       }
       if (cleanedCount.current / INSIDE_TOTAL >= CLEAN_TARGET) finish()
     },
-    [addSparks, finish],
+    [addSparks, finish, sealCrack],
   )
 
-  // size canvas, draw dust, replay any strokes (keeps progress across resizes)
+  const skip = () => {
+    userTouched.current = true
+    autoRef.current = false
+    markStarted()
+    finish()
+  }
+
+  // size canvases, draw dust, replay any strokes (keeps progress across resizes)
   useEffect(() => {
     if (reduced) return
     const el = wrapRef.current
     const c = canvasRef.current
+    const dc = dropCanvasRef.current
     if (!el || !c) return
     const setup = () => {
       const w = el.clientWidth
@@ -420,7 +681,11 @@ export function StainedGlassPanel() {
       const s = Math.min(w / VB.w, h / VB.h)
       const ox = (w - VB.w * s) / 2
       const oy = (h - VB.h * s) / 2
-      geo.current = { s, ox, oy }
+      geo.current = { s, ox, oy, dpr }
+      if (dc) {
+        dc.width = Math.round(w * dpr)
+        dc.height = Math.round(h * dpr)
+      }
       c.width = Math.round(w * dpr)
       c.height = Math.round(h * dpr)
       const ctx = c.getContext("2d")
@@ -433,15 +698,37 @@ export function StainedGlassPanel() {
       }
     }
     setup()
-    let alive = true
-    // redraw once Fraunces is ready so the traced letters use the real font
-    document.fonts?.ready.then(() => alive && setup())
     const ro = new ResizeObserver(setup)
     ro.observe(el)
-    return () => {
-      alive = false
-      ro.disconnect()
+    return () => ro.disconnect()
+  }, [reduced])
+
+  // gold droplets: flow into the funnel, leak from open cracks, pour up the arrow once sealed
+  useEffect(() => {
+    if (reduced) return
+    const drops: Drop[] = []
+    const spawn = { acc: 0 }
+    // prewarm so leaks are already flowing on load
+    for (let i = 0; i < 300; i++) stepDrops(drops, 1 / 30, sealedRef.current, spawn)
+    let raf = 0
+    let prev = performance.now()
+    const tick = (t: number) => {
+      raf = requestAnimationFrame(tick)
+      const dt = Math.min(0.05, (t - prev) / 1000)
+      prev = t
+      if (document.visibilityState === "hidden") return
+      stepDrops(drops, dt, sealedRef.current, spawn)
+      const c = dropCanvasRef.current
+      const ctx = c?.getContext("2d")
+      if (!c || !ctx) return
+      const { s, ox, oy, dpr } = geo.current
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.clearRect(0, 0, c.width, c.height)
+      ctx.setTransform(dpr * s, 0, 0, dpr * s, dpr * (ox - VB.x * s), dpr * (oy - VB.y * s))
+      drawDrops(ctx, drops)
     }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
   }, [reduced])
 
   // touch devices: slow automatic wipe after 3s without interaction
@@ -563,14 +850,18 @@ export function StainedGlassPanel() {
       onPointerLeave={onLeave}
       data-wipe={!reduced}
       data-done={done}
-      className="relative aspect-[600/720] w-full data-[wipe=true]:cursor-none data-[wipe=true]:touch-none data-[done=true]:touch-auto" data-oid="0593f64dd0" data-oid-text-editable="false" data-oid-text-source="element:div|element:svg|expression:0d2297d0d7a5|expression:2da6a5e41897|expression:dd15e775cb5b"
+      className="relative aspect-[600/720] w-full data-[wipe=true]:cursor-none data-[wipe=true]:touch-none data-[done=true]:touch-auto" data-oid="0593f64dd0" data-oid-text-editable="false" data-oid-text-source="element:div|element:svg|expression:107222a2a903|expression:0d2297d0d7a5|expression:2da6a5e41897|expression:dd15e775cb5b"
     >
       <div className="pointer-events-none absolute -inset-10 rounded-full bg-gradient-to-tr from-primary/25 via-accent/30 to-secondary/25 blur-3xl" data-oid="74ba9256de" />
       <svg
         viewBox={`-8 -8 ${W + 16} ${H + 16}`}
         className="relative h-full w-full drop-shadow-[10px_12px_0_var(--foreground)]"
         role="img"
-        aria-label="A stained-glass window of jewel-toned panes with an amber and cream growth chart line zigzagging upward to an arrowhead at the top right" data-oid="52c52a2bb9"
+        aria-label={
+          complete
+            ? "A stained-glass window with a jewel-toned funnel, its five cracks sealed with gold lead, pouring gold into an amber and cream arrow rising up the right side"
+            : "A stained-glass window with a jewel-toned marketing funnel whose cracked sides leak gold droplets before they reach the spout"
+        } data-oid="52c52a2bb9"
       >
         <defs>
           <clipPath id="sg-arch">
@@ -586,6 +877,15 @@ export function StainedGlassPanel() {
             <stop offset="40%" stopColor="var(--background)" stopOpacity="0" />
             <stop offset="100%" stopColor="var(--foreground)" stopOpacity="0.18" />
           </linearGradient>
+          <filter id="sg-gold-glow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur in="SourceAlpha" stdDeviation="6" result="blur" />
+            <feFlood floodColor="hsl(42 95% 60%)" floodOpacity="0.7" />
+            <feComposite in2="blur" operator="in" result="glow" />
+            <feMerge>
+              <feMergeNode in="glow" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
         </defs>
         <path d={ARCH} fill="var(--foreground)" />
         <g clipPath="url(#sg-arch)" stroke="var(--foreground)" strokeWidth="4" strokeLinejoin="round">
@@ -600,9 +900,43 @@ export function StainedGlassPanel() {
           ))}
           <line x1="0" y1="480" x2={W} y2="480" strokeWidth="7" className="pointer-events-none" />
           <line x1="0" y1="240" x2={W} y2="240" strokeWidth="7" className="pointer-events-none" />
-          <g strokeWidth="5">
-            {CHART_PANES.map((p, i) => (
-              <polygon key={i} points={p.points} fill={p.fill} className="transition-[filter] duration-500 hover:brightness-110" />
+          <g strokeWidth="6">
+            {FUNNEL_PANES.map((p, i) => (
+              <polygon key={i} points={p.points} fill={p.fill} fillOpacity={p.opacity} className="transition-[filter] duration-500 hover:brightness-110" />
+            ))}
+          </g>
+          <g fill="none" strokeLinecap="round" strokeLinejoin="round" className="pointer-events-none">
+            {CRACKS.map((c, i) => (
+              <g key={i}>
+                <path d={c.d} stroke="var(--foreground)" strokeWidth="4.5" />
+                <path
+                  d={c.d}
+                  stroke="var(--background)"
+                  strokeWidth="1.6"
+                  strokeOpacity="0.85"
+                  style={{ opacity: sealed[i] ? 0 : 1, transition: "opacity 500ms ease-out" }}
+                />
+                <path
+                  d={c.d}
+                  pathLength={1}
+                  stroke="var(--accent)"
+                  strokeWidth="5"
+                  filter="url(#sg-gold-glow)"
+                  style={{ strokeDasharray: 1, strokeDashoffset: sealed[i] ? 0 : 1, transition: "stroke-dashoffset 500ms ease-out" }}
+                />
+              </g>
+            ))}
+          </g>
+          <g strokeWidth="5" filter="url(#sg-gold-glow)" className="pointer-events-none">
+            {ARROW.panes.map((p, i) => (
+              <polygon
+                key={i}
+                points={p.points}
+                fill={p.fill}
+                data-on={complete}
+                className="opacity-0 transition-opacity duration-700 ease-out data-[on=true]:opacity-100"
+                style={{ transitionDelay: complete && !reduced ? `${400 + i * 70}ms` : "0ms" }}
+              />
             ))}
           </g>
           <rect x="0" y="0" width={W} height={H} fill="url(#sg-sheen)" stroke="none" className="pointer-events-none" />
@@ -610,6 +944,9 @@ export function StainedGlassPanel() {
         </g>
         <path d={ARCH} fill="none" stroke="var(--foreground)" strokeWidth="12" strokeLinejoin="round" />
       </svg>
+      {!reduced && (
+        <canvas ref={dropCanvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 z-[5] h-full w-full" data-oid="e7c02fb28f" />
+      )}
       {!reduced && (
         <canvas
           ref={canvasRef}
@@ -653,6 +990,25 @@ export function StainedGlassPanel() {
             <path d="M28 9 L27 5 M33 7 L33 3 M44 9 L45 5" fill="none" stroke="var(--foreground)" strokeWidth="1.5" strokeLinecap="round" />
           </svg>
         </div>
+      )}
+    </div>
+    <div className="mt-ds-lg flex min-h-[2.75rem] flex-wrap items-center justify-between gap-ds-sm" data-oid="10771cea73">
+      {complete ? (
+        <p className="type-label text-foreground" data-oid="88c8f72f68">
+          Leaks sealed. Now let's fill it.{" "}
+          <a href={BOOK_HREF} className="text-primary underline decoration-2 underline-offset-4 hover:text-secondary" data-oid="d872d0c2e4">
+            book a 30-min call
+          </a>
+        </p>
+      ) : (
+        <>
+          <p aria-live="polite" data-show={started} className="type-caption text-muted-foreground opacity-0 transition-opacity duration-500 data-[show=true]:opacity-100" data-oid="c68cae1ce4" data-oid-text-editable="false" data-oid-text-source="expression:a34f3099b171|text">
+            {sealedCount} of 5 leaks sealed.
+          </p>
+          <button type="button" onClick={skip} className="type-caption text-muted-foreground underline decoration-1 underline-offset-4 hover:text-foreground" data-oid="446d8aeb93">
+            skip
+          </button>
+        </>
       )}
     </div>
     </div>
