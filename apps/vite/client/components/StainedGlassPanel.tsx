@@ -850,7 +850,7 @@ export function StainedGlassPanel() {
       onPointerLeave={onLeave}
       data-wipe={!reduced}
       data-done={done}
-      className="relative aspect-[600/720] w-full data-[wipe=true]:cursor-none data-[wipe=true]:touch-none data-[done=true]:touch-auto" data-oid="0593f64dd0" data-oid-text-editable="false" data-oid-text-source="element:div|element:svg|expression:107222a2a903|expression:0d2297d0d7a5|expression:2da6a5e41897|expression:dd15e775cb5b"
+      className="relative aspect-[600/720] w-full data-[wipe=true]:cursor-none data-[wipe=true]:touch-none data-[done=true]:touch-auto" data-oid="0593f64dd0" data-oid-text-editable="false" data-oid-text-source="element:div|element:svg|expression:7b25058363de|expression:0d2297d0d7a5|expression:2da6a5e41897|expression:dd15e775cb5b"
     >
       <div className="pointer-events-none absolute -inset-10 rounded-full bg-gradient-to-tr from-primary/25 via-accent/30 to-secondary/25 blur-3xl" data-oid="74ba9256de" />
       <svg

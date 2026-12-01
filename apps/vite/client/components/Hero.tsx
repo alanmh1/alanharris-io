@@ -13,7 +13,7 @@ export function Hero() {
             independent growth &amp; lifecycle marketing for b2b saas
           </p>
           <h1 className="type-display mt-ds-lg text-5xl lg:text-display 2xl:text-[5.5rem]" data-oid="4a40fdc1eb">
-            Growth marketing, cut and fit by hand.
+            Fixing and filling leaky funnels since 2014
           </h1>
           <FolkDivider className="mt-ds-lg h-9" />
           <p className="type-body mt-ds-lg max-w-2xl text-xl text-muted-foreground" data-oid="5e426f6d01">
