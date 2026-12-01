@@ -21,7 +21,9 @@ export function Hero() {
           </p>
           <div className="mt-ds-xl flex flex-wrap gap-ds-md" data-oid="fe923463d9">
             <a
-              href="mailto:hello@alanharris.io?subject=30-min%20call"
+              href="https://calendly.com/alanharris-io/30min"
+              target="_blank"
+              rel="noopener noreferrer"
               className="ds-button ds-button-primary min-h-[56px] rounded-md border-[3px] border-border px-ds-lg text-base shadow-[5px_5px_0_0_var(--foreground)]" data-oid="34fef0b6ca"
             >
               <CalendarDays className="h-5 w-5" aria-hidden="true" data-oid="48b8cfaf05" />

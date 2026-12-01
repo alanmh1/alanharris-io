@@ -23,7 +23,9 @@ export function SiteNav() {
           </li>
         </ul>
         <a
-          href="mailto:hello@alanharris.io?subject=30-min%20call"
+          href="https://calendly.com/alanharris-io/30min"
+          target="_blank"
+          rel="noopener noreferrer"
           className="ds-button ds-button-primary rounded-md border-[3px] border-border px-ds-md" data-oid="82823d8099"
         >
           book a 30-min call

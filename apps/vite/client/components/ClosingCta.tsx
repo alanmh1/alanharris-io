@@ -27,7 +27,9 @@ export function ClosingCta() {
         <h2 className="type-display text-5xl lg:text-display" data-oid="4a1812da59">Got a leaky funnel? Let's fix it.</h2>
         <p className="type-body mt-ds-lg max-w-xl text-xl opacity-90" data-oid="1f7820b1a8">Thirty minutes, no pitch deck. Tell me where people drop off and I'll tell you what I'd try first.</p>
         <a
-          href="mailto:hello@alanharris.io?subject=30-min%20call"
+          href="https://calendly.com/alanharris-io/30min"
+          target="_blank"
+          rel="noopener noreferrer"
           className="ds-button mt-ds-xl min-h-[60px] rounded-md border-[3px] border-border bg-accent px-ds-xl text-lg text-accent-foreground shadow-[6px_6px_0_0_var(--foreground)] hover:bg-background" data-oid="d5aa8cb42a"
         >
           <CalendarDays className="h-5 w-5" aria-hidden="true" data-oid="d6d04e74c0" />

@@ -244,7 +244,7 @@ function alongArrow(s: number): Pt {
 }
 
 const ARCH = `M0,${H} V300 A300,300 0 0 1 ${W},300 V${H} Z`
-const BOOK_HREF = "mailto:hello@alanharris.io?subject=30-min%20call"
+const BOOK_HREF = "https://calendly.com/alanharris-io/30min"
 
 // ---------- gold droplets ----------
 type Drop = { x: number; y: number; u: number; fate: number; mode: 0 | 1 | 2 | 3 | 4; vx: number; vy: number; s: number; life: number }
@@ -996,7 +996,7 @@ export function StainedGlassPanel() {
       {complete ? (
         <p className="type-label text-foreground" data-oid="88c8f72f68">
           Leaks sealed. Now let's fill it.{" "}
-          <a href={BOOK_HREF} className="text-primary underline decoration-2 underline-offset-4 hover:text-secondary" data-oid="d872d0c2e4">
+          <a href={BOOK_HREF} target="_blank" rel="noopener noreferrer" className="text-primary underline decoration-2 underline-offset-4 hover:text-secondary" data-oid="d872d0c2e4">
             book a 30-min call
           </a>
         </p>
