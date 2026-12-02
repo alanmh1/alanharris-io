@@ -9,13 +9,13 @@ export function SiteNav() {
             <span className="bg-success" data-oid="de21121dd1" />
             <span className="bg-secondary" data-oid="5986671f32" />
             <svg viewBox="0 0 26 26" className="absolute inset-0 h-full w-full" fill="none" strokeLinecap="round" strokeLinejoin="round">
-              <g stroke="var(--foreground)" strokeWidth="6.5">
-                <path d="M6 20 L19 7" />
-                <path d="M10.5 6.5 H19.5 V15.5" />
+              <g stroke="var(--foreground)" strokeWidth="5.5">
+                <path d="M4 20 L10 12.5 L14 16 L20.5 7" />
+                <path d="M15 6.5 H21 V12.5" />
               </g>
-              <g stroke="var(--accent)" strokeWidth="3">
-                <path d="M6 20 L19 7" />
-                <path d="M10.5 6.5 H19.5 V15.5" />
+              <g stroke="var(--accent)" strokeWidth="2.5">
+                <path d="M4 20 L10 12.5 L14 16 L20.5 7" />
+                <path d="M15 6.5 H21 V12.5" />
               </g>
             </svg>
           </span>
