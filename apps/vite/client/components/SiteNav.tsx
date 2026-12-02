@@ -3,11 +3,21 @@ export function SiteNav() {
     <header className="sticky top-0 z-50 border-b-[3px] border-border bg-background/90 backdrop-blur" data-oid="77dddddef0" data-oid-component-root="true" data-oid-callsite-deletable="true" data-oid-callsite-single="true">
       <nav className="mx-auto flex max-w-[1440px] items-center justify-between gap-ds-md px-ds-lg py-ds-md lg:px-ds-2xl" aria-label="Main" data-oid="36b8b02730">
         <a href="#top" className="flex items-center gap-ds-sm" data-oid="2e916f5e11">
-          <span aria-hidden="true" className="grid h-8 w-8 grid-cols-2 overflow-hidden rounded-sm border-[3px] border-border" data-oid="3f69312386">
+          <span aria-hidden="true" className="relative grid h-8 w-8 grid-cols-2 overflow-hidden rounded-sm border-[3px] border-border" data-oid="3f69312386">
             <span className="bg-primary" data-oid="71a076d95e" />
-            <span className="bg-accent" data-oid="e3d4ee2006" />
+            <span className="bg-[hsl(260.2_53.4%_40.4%)]" data-oid="e3d4ee2006" />
             <span className="bg-success" data-oid="de21121dd1" />
             <span className="bg-secondary" data-oid="5986671f32" />
+            <svg viewBox="0 0 26 26" className="absolute inset-0 h-full w-full" fill="none" strokeLinecap="round" strokeLinejoin="round">
+              <g stroke="var(--foreground)" strokeWidth="6.5">
+                <path d="M6 20 L19 7" />
+                <path d="M10.5 6.5 H19.5 V15.5" />
+              </g>
+              <g stroke="var(--accent)" strokeWidth="3">
+                <path d="M6 20 L19 7" />
+                <path d="M10.5 6.5 H19.5 V15.5" />
+              </g>
+            </svg>
           </span>
           <span className="type-heading text-2xl font-bold" data-oid="8e32cd1093">alan harris</span>
         </a>
